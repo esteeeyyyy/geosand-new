@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import Pagination from '../../components/Pagination';
 import SearchableSelect from '../../components/SearchableSelect';
 
+const DEFAULT_VERIFICATION_DATE = '2026-11-01T00:00';
+
 export default function CheckpointDashboard() {
   const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'direct'
@@ -23,6 +25,7 @@ export default function CheckpointDashboard() {
   const [modal, setModal] = useState(null); // { record, action: 'verified'|'rejected' }
   const [remarks, setRemarks] = useState('');
   const [selectedCheckpoint, setSelectedCheckpoint] = useState('');
+  const [verificationDate, setVerificationDate] = useState(DEFAULT_VERIFICATION_DATE);
   const [submitting, setSubmitting] = useState(false);
 
   // Permit photo state for modal
@@ -42,12 +45,12 @@ export default function CheckpointDashboard() {
     notes: '',
     checkpoint_id: '',
     status: 'verified',
+    verified_at: DEFAULT_VERIFICATION_DATE,
     remarks: '',
   });
   const [directPhoto, setDirectPhoto]     = useState(null);
   const [directPreview, setDirectPreview] = useState(null);
   const [directSubmitting, setDirectSubmitting] = useState(false);
-  const [currentTime, setCurrentTime] = useState(() => new Date());
   const directSubmittingRef = useRef(false);
   const directCameraRef  = useRef(null);
   const directGalleryRef = useRef(null);
@@ -73,16 +76,12 @@ export default function CheckpointDashboard() {
   };
 
   useEffect(() => { fetchData(); }, [page]);
-  useEffect(() => {
-    const timer = window.setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   // Handle Photo for Pending Modal
   const openAction = (record, action) => {
     setModal({ record, action });
     setRemarks('');
     setSelectedCheckpoint(checkpoints[0]?.id?.toString() || '');
+    setVerificationDate(DEFAULT_VERIFICATION_DATE);
     setPermitPhoto(null);
     setPermitPreview(null);
     if (cameraInputRef.current)  cameraInputRef.current.value  = '';
@@ -106,6 +105,7 @@ export default function CheckpointDashboard() {
 
   const handleSubmit = async () => {
     if (!selectedCheckpoint) { toast.error('Select a checkpoint'); return; }
+    if (!verificationDate) { toast.error('Verification date and time is required'); return; }
     if (modal.action === 'rejected' && !remarks.trim()) { toast.error('Remarks are required when rejecting'); return; }
 
     const isVerify = modal.action === 'verified';
@@ -122,6 +122,7 @@ export default function CheckpointDashboard() {
       await verifyRecord(modal.record.id, {
         checkpoint_id: parseInt(selectedCheckpoint),
         status: modal.action,
+        verified_at: verificationDate,
         remarks: remarks || null,
         permit_photo: permitPhoto || null,
       });
@@ -161,6 +162,7 @@ export default function CheckpointDashboard() {
     }
     if (!directForm.destination.trim()) { toast.error('Destination is required'); return; }
     if (!directForm.checkpoint_id) { toast.error('Please select a checkpoint station'); return; }
+    if (!directForm.verified_at) { toast.error('Verification date and time is required'); return; }
     if (directForm.status === 'rejected' && !directForm.remarks.trim()) {
       toast.error('Remarks are required when rejecting'); return;
     }
@@ -193,6 +195,7 @@ export default function CheckpointDashboard() {
         driver_name: '',
         notes: '',
         remarks: '',
+        verified_at: DEFAULT_VERIFICATION_DATE,
       }));
       clearDirectPhoto();
       fetchData();
@@ -379,18 +382,17 @@ export default function CheckpointDashboard() {
               </div>
 
               <div className="grid-3">
-                {/* Direct entries use the server's real-time submission timestamp. */}
                 <div className="form-group">
-                  <label className="form-label" htmlFor="direct-hauling-date">Hauling Date &amp; Time</label>
+                  <label className="form-label" htmlFor="direct-verification-date">Verification Date &amp; Time <span style={{ color: 'var(--danger)' }}>*</span></label>
                   <input
-                    id="direct-hauling-date"
-                    type="text"
+                    id="direct-verification-date"
+                    type="datetime-local"
                     className="form-input"
-                    value={currentTime.toLocaleString()}
-                    readOnly
-                    aria-label="Current hauling date and time"
+                    value={directForm.verified_at}
+                    onChange={(e) => setDirectForm({ ...directForm, verified_at: e.target.value })}
+                    required
                   />
-                  <span className="text-muted" style={{ fontSize: '0.72rem', marginTop: 4 }}>Recorded automatically when submitted</span>
+                  <span className="text-muted" style={{ fontSize: '0.72rem', marginTop: 4 }}>Enter the actual checkpoint verification time</span>
                 </div>
 
                 {/* Destination */}
@@ -575,6 +577,18 @@ export default function CheckpointDashboard() {
                   placeholder="Select Checkpoint..."
                   searchPlaceholder="Search checkpoints..."
                   emptyMessage="No checkpoint found."
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="verification-date">Verification Date &amp; Time <span style={{ color: 'var(--danger)' }}>*</span></label>
+                <input
+                  id="verification-date"
+                  type="datetime-local"
+                  className="form-input"
+                  value={verificationDate}
+                  onChange={(e) => setVerificationDate(e.target.value)}
                   required
                 />
               </div>
