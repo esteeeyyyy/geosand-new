@@ -167,7 +167,7 @@ export default function AdminHauling() {
               <tr key={r.id}>
                 <td style={{fontFamily:'monospace',fontSize:'0.8125rem'}} className="font-medium">{r.tracking_code}</td>
                 <td>{r.quarry?.name}</td>
-                <td>{r.hauler_operator_name || r.operator?.name || '—'}</td>
+                <td>{r.hauler_operator_name || r.driver_name || '—'}</td>
                 <td className="text-sm">{r.delivery_receipt_number || '—'}</td>
                 <td>{menroOfficerName(r)}</td>
                 <td>{r.truck_plate_number}</td>

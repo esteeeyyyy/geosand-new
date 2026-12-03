@@ -21,6 +21,7 @@ class HaulingRecordResource extends JsonResource
             'destination' => $this->destination,
             'source' => $this->source,
             'hauler_operator_name' => $this->hauler_operator_name,
+            'driver_name' => $this->whenHas('driver_name'),
             'delivery_receipt_number' => $this->delivery_receipt_number,
             'notes' => $this->notes,
             'status' => $this->status,
