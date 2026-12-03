@@ -161,12 +161,14 @@ export default function AdminHauling() {
       <div className="table-container">
         {loading ? <div className="loader-container"><div className="spinner"/></div> : (
         <table className="table">
-          <thead><tr><th>Tracking Code</th><th>Permittee Name</th><th>MENRO Officer</th><th>Truck</th><th>Volume</th><th>Material</th><th>Source</th><th>Status</th><th>Date</th></tr></thead>
+          <thead><tr><th>Tracking Code</th><th>Permittee Name</th><th>Hauler/Operator</th><th>Delivery Receipt No.</th><th>MENRO Officer</th><th>Truck</th><th>Volume</th><th>Material</th><th>Source</th><th>Status</th><th>Date</th></tr></thead>
           <tbody>
             {records.map(r => (
               <tr key={r.id}>
                 <td style={{fontFamily:'monospace',fontSize:'0.8125rem'}} className="font-medium">{r.tracking_code}</td>
                 <td>{r.quarry?.name}</td>
+                <td>{r.hauler_operator_name || r.operator?.name || '—'}</td>
+                <td className="text-sm">{r.delivery_receipt_number || '—'}</td>
                 <td>{menroOfficerName(r)}</td>
                 <td>{r.truck_plate_number}</td>
                 <td>{r.volume_cubic_meters} m³</td>
@@ -176,7 +178,7 @@ export default function AdminHauling() {
                 <td className="text-sm text-muted">{new Date(r.hauled_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}</td>
               </tr>
             ))}
-            {records.length===0 && <tr><td colSpan={9} className="text-center text-muted" style={{padding:40}}>No records</td></tr>}
+            {records.length===0 && <tr><td colSpan={11} className="text-center text-muted" style={{padding:40}}>No records</td></tr>}
           </tbody>
         </table>)}
       </div>
