@@ -161,7 +161,7 @@ export default function AdminHauling() {
       <div className="table-container">
         {loading ? <div className="loader-container"><div className="spinner"/></div> : (
         <table className="table">
-          <thead><tr><th>Tracking Code</th><th>Permittee Name</th><th>MENRO Officer</th><th>Truck</th><th>Volume</th><th>Material</th><th>Destination</th><th>Status</th><th>Date</th></tr></thead>
+          <thead><tr><th>Tracking Code</th><th>Permittee Name</th><th>MENRO Officer</th><th>Truck</th><th>Volume</th><th>Material</th><th>Source</th><th>Status</th><th>Date</th></tr></thead>
           <tbody>
             {records.map(r => (
               <tr key={r.id}>
@@ -171,7 +171,7 @@ export default function AdminHauling() {
                 <td>{r.truck_plate_number}</td>
                 <td>{r.volume_cubic_meters} m³</td>
                 <td>{r.material_type}</td>
-                <td className="text-sm">{r.destination}</td>
+                <td className="text-sm">{r.source || r.quarry?.address || r.destination || '—'}</td>
                 <td>{statusBadge(r.status)}</td>
                 <td className="text-sm text-muted">{new Date(r.hauled_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}</td>
               </tr>

@@ -27,7 +27,7 @@ export default function StaffHistory() {
       <div className="table-container">
         {loading ? <div className="loader-container"><div className="spinner" /></div> : (
           <table className="table">
-            <thead><tr><th>Tracking Code</th><th>Material</th><th>Volume</th><th>Truck</th><th>Destination</th><th>Status</th><th>Date</th></tr></thead>
+            <thead><tr><th>Tracking Code</th><th>Material</th><th>Volume</th><th>Truck</th><th>Source</th><th>Status</th><th>Date</th></tr></thead>
             <tbody>
               {records.map(r => (
                 <tr key={r.id}>
@@ -35,7 +35,7 @@ export default function StaffHistory() {
                   <td>{r.material_type}</td>
                   <td className="font-medium">{r.volume_cubic_meters} m³</td>
                   <td>{r.truck_plate_number}</td>
-                  <td className="text-sm">{r.destination}</td>
+                  <td className="text-sm">{r.source || r.quarry?.address || r.destination || '—'}</td>
                   <td><span className={`badge ${r.status === 'verified' ? 'badge-success' : r.status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>{r.status}</span></td>
                   <td className="text-sm text-muted">{new Date(r.hauled_at).toLocaleDateString()}</td>
                 </tr>

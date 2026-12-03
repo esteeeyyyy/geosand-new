@@ -52,7 +52,6 @@ class CheckpointVerificationDateTest extends TestCase
             'truck_plate_number' => 'XYZ-9876',
             'volume_cubic_meters' => 12,
             'material_type' => 'Fine Sand',
-            'source' => 'Test Quarry Source',
             'hauler_operator_name' => 'Test Hauler',
             'delivery_receipt_number' => 'DR-2026-0001',
             'checkpoint_id' => $checkpoint->id,
@@ -65,7 +64,7 @@ class CheckpointVerificationDateTest extends TestCase
 
         $this->assertSame('2026-11-20 09:45:00', $haulingRecord->hauled_at->format('Y-m-d H:i:s'));
         $this->assertSame('GS-20261120-', substr($haulingRecord->tracking_code, 0, 12));
-        $this->assertSame('Test Quarry Source', $haulingRecord->source);
+        $this->assertSame('Test Permittee Address', $haulingRecord->source);
         $this->assertSame('Test Hauler', $haulingRecord->hauler_operator_name);
         $this->assertSame('DR-2026-0001', $haulingRecord->delivery_receipt_number);
         $this->assertDatabaseHas('checkpoint_verifications', [
@@ -74,7 +73,7 @@ class CheckpointVerificationDateTest extends TestCase
         ]);
     }
 
-    public function test_direct_entry_requires_hauler_source_and_delivery_receipt(): void
+    public function test_direct_entry_requires_hauler_and_delivery_receipt(): void
     {
         [$officer, , $quarry, $checkpoint] = $this->records();
 
@@ -90,10 +89,52 @@ class CheckpointVerificationDateTest extends TestCase
             'verified_at' => '2026-11-20T09:45',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'source',
                 'hauler_operator_name',
                 'delivery_receipt_number',
             ]);
+    }
+
+    public function test_direct_entry_requires_the_permittee_to_have_an_address(): void
+    {
+        [$officer, , $quarry, $checkpoint] = $this->records();
+        $quarry->update(['address' => null]);
+
+        Sanctum::actingAs($officer);
+        $this->postJson('/api/v1/checkpoint/direct-verify', [
+            'quarry_id' => $quarry->id,
+            'truck_plate_number' => 'SRC-1234',
+            'volume_cubic_meters' => 12,
+            'material_type' => 'Fine Sand',
+            'hauler_operator_name' => 'Test Hauler',
+            'delivery_receipt_number' => 'DR-2026-0002',
+            'checkpoint_id' => $checkpoint->id,
+            'status' => 'rejected',
+            'remarks' => 'Test rejection',
+            'verified_at' => '2026-11-20T09:45',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('quarry_id');
+    }
+
+    public function test_existing_hauling_sources_are_backfilled_from_permittee_addresses(): void
+    {
+        [, $operator, $quarry] = $this->records();
+        $haulingRecord = HaulingRecord::create([
+            'tracking_code' => 'GS-SOURCE-BACKFILL',
+            'quarry_id' => $quarry->id,
+            'operator_id' => $operator->id,
+            'truck_plate_number' => 'OLD-1234',
+            'volume_cubic_meters' => 10,
+            'material_type' => 'Fine Sand',
+            'destination' => 'Old Destination',
+            'source' => 'Old Source',
+            'status' => 'pending',
+            'hauled_at' => '2026-11-01 08:00:00',
+        ]);
+
+        $migration = require database_path('migrations/2026_12_03_000002_backfill_hauling_sources_from_permittee_addresses.php');
+        $migration->up();
+
+        $this->assertSame('Test Permittee Address', $haulingRecord->fresh()->source);
     }
 
     private function records(): array
@@ -108,6 +149,7 @@ class CheckpointVerificationDateTest extends TestCase
         ]);
         $quarry = Quarry::create([
             'name' => 'Verification Date Quarry',
+            'address' => 'Test Permittee Address',
             'latitude' => 12.7567,
             'longitude' => 121.3189,
             'status' => 'active',

@@ -13,7 +13,7 @@ export default function NewHauling() {
   const isStaff = user?.role === 'quarry_staff';
   const [form, setForm] = useState({
     truck_plate_number: '', volume_cubic_meters: '',
-    material_type: 'Sand', destination: '', notes: '',
+    material_type: 'Sand', notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
@@ -24,6 +24,7 @@ export default function NewHauling() {
   const lastSentRef = useRef(0);
   const quarryRestricted = ['illegal', 'inactive', 'pending', 'suspended'].includes(user?.quarry?.status)
     || ['none', 'expired', 'not_started', 'suspended', 'cancelled'].includes(user?.quarry?.permit_status);
+  const source = user?.quarry?.address?.trim() || '';
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -75,9 +76,13 @@ export default function NewHauling() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!source) {
+      toast.error('Your assigned permittee must have an address to use as the source');
+      return;
+    }
     const ok = await confirm({
       title: 'Submit Hauling Record',
-      message: `Submit ${form.volume_cubic_meters} m³ of ${form.material_type} for permittee ${user?.quarry?.name || 'your assigned permittee'} to ${form.destination}?`,
+      message: `Submit ${form.volume_cubic_meters} m³ of ${form.material_type} from ${source}?`,
       confirmText: 'Submit',
       type: 'success',
     });
@@ -124,7 +129,7 @@ export default function NewHauling() {
             : <button className="btn btn-primary btn-sm" onClick={startLocationSharing}><LocateFixed size={14} /> Share live location</button>}
         </div>
         <div className="flex gap-2 justify-center">
-          <button className="btn btn-primary" onClick={() => { stopLocationSharing(); setResult(null); setForm({ truck_plate_number: '', volume_cubic_meters: '', material_type: 'Sand', destination: '', notes: '' }); }}>
+          <button className="btn btn-primary" onClick={() => { stopLocationSharing(); setResult(null); setForm({ truck_plate_number: '', volume_cubic_meters: '', material_type: 'Sand', notes: '' }); }}>
             New Record
           </button>
           <Link to={isStaff ? '/staff/history' : '/operator/history'} className="btn btn-secondary">View History</Link>
@@ -187,14 +192,15 @@ export default function NewHauling() {
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label">Destination *</label>
-              <input className="form-input" name="destination" value={form.destination} onChange={handleChange} placeholder="e.g. Calapan City" required />
+              <label className="form-label">Source *</label>
+              <input className="form-input" value={source} placeholder="Permittee address is not set" readOnly aria-readonly="true" required />
+              <span className="text-xs text-muted" style={{ marginTop: 4 }}>Automatically based on the assigned permittee's address</span>
             </div>
             <div className="form-group">
               <label className="form-label">Notes (optional)</label>
               <textarea className="form-textarea" name="notes" value={form.notes} onChange={handleChange} rows={3} />
             </div>
-            <button type="submit" className="btn btn-primary btn-lg" disabled={submitting || quarryRestricted}>
+            <button type="submit" className="btn btn-primary btn-lg" disabled={submitting || quarryRestricted || !source}>
               <Send size={18} /> {submitting ? 'Submitting...' : 'Submit Record'}
             </button>
           </form>

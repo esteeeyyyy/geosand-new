@@ -34,7 +34,6 @@ export const directVerifyRecord = (data) => {
   fd.append('truck_plate_number', data.truck_plate_number);
   fd.append('volume_cubic_meters', data.volume_cubic_meters);
   fd.append('material_type', data.material_type);
-  fd.append('source', data.source);
   fd.append('hauler_operator_name', data.hauler_operator_name);
   fd.append('delivery_receipt_number', data.delivery_receipt_number);
   if (data.notes)        fd.append('notes', data.notes);

@@ -137,13 +137,19 @@ class HaulingRecordController extends Controller
             'truck_plate_number' => 'required|string|max:20',
             'volume_cubic_meters' => 'required|numeric|min:0.01',
             'material_type' => 'required|string|max:100',
-            'destination' => 'required|string|max:255',
             'notes' => 'nullable|string|max:1000',
         ]);
 
+        $source = trim((string) $quarry->address);
+        if ($source === '') {
+            throw ValidationException::withMessages([
+                'source' => 'The assigned permittee must have an address before a hauling record can be submitted.',
+            ]);
+        }
+
         // Reserve the requested volume against the current permit term. Pending
         // records count as committed so concurrent submissions cannot exceed it.
-        $record = DB::transaction(function () use ($validated, $user): HaulingRecord {
+        $record = DB::transaction(function () use ($validated, $user, $source): HaulingRecord {
             $today = now()->toDateString();
             $permit = QuarryPermit::query()
                 ->where('quarry_id', $user->quarry_id)
@@ -176,6 +182,8 @@ class HaulingRecordController extends Controller
             $recordData['quarry_id'] = $user->quarry_id;
             $recordData['permit_id'] = $permit->id;
             $recordData['operator_id'] = $user->id;
+            $recordData['destination'] = mb_substr($source, 0, 255);
+            $recordData['source'] = $source;
             $recordData['hauled_at'] = now();
 
             return HaulingRecord::create($recordData);

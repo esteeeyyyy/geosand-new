@@ -228,7 +228,6 @@ class CheckpointController extends Controller
             'truck_plate_number'  => 'required|string|max:50',
             'volume_cubic_meters' => 'required|numeric|min:0.1',
             'material_type'       => 'required|string|max:100',
-            'source'                  => 'required|string|max:255',
             'hauler_operator_name'    => 'required|string|max:255',
             'delivery_receipt_number' => 'required|string|max:100',
             'notes'               => 'nullable|string|max:1000',
@@ -240,6 +239,12 @@ class CheckpointController extends Controller
         ]);
 
         $quarry = Quarry::findOrFail($validated['quarry_id']);
+        $source = trim((string) $quarry->address);
+        if ($source === '') {
+            throw ValidationException::withMessages([
+                'quarry_id' => 'The selected permittee must have an address before it can be used as a hauling source.',
+            ]);
+        }
         $operatorId = $quarry->operator?->id ?? $request->user()->id;
         $hauledAt = Carbon::createFromFormat('Y-m-d\\TH:i', $validated['verified_at']);
         $permit = $quarry->permitForDate($hauledAt);
@@ -252,7 +257,7 @@ class CheckpointController extends Controller
 
         $trackingCode = 'GS-' . $hauledAt->format('Ymd') . '-' . strtoupper(\Illuminate\Support\Str::random(4));
 
-        $haulingRecord = DB::transaction(function () use ($validated, $operatorId, $trackingCode, $hauledAt, $permit): HaulingRecord {
+        $haulingRecord = DB::transaction(function () use ($validated, $operatorId, $trackingCode, $hauledAt, $permit, $source): HaulingRecord {
             $lockedPermit = $permit
                 ? QuarryPermit::query()->lockForUpdate()->findOrFail($permit->id)
                 : null;
@@ -281,8 +286,8 @@ class CheckpointController extends Controller
                 'material_type'       => $validated['material_type'],
                 // Keep the legacy destination populated until all hauling entry
                 // points have migrated to the new source field.
-                'destination'             => $validated['source'],
-                'source'                  => $validated['source'],
+                'destination'             => mb_substr($source, 0, 255),
+                'source'                  => $source,
                 'hauler_operator_name'    => $validated['hauler_operator_name'],
                 'delivery_receipt_number' => $validated['delivery_receipt_number'],
                 'notes'               => $validated['notes'] ?? null,

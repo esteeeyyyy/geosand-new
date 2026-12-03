@@ -128,7 +128,6 @@ class PermitTermTest extends TestCase
                     'truck_plate_number' => 'ABC-1234',
                     'volume_cubic_meters' => 15,
                     'material_type' => 'Sand',
-                    'destination' => 'Bongabong',
                 ]
             );
 
@@ -137,6 +136,7 @@ class PermitTermTest extends TestCase
                 'quarry_id' => $quarry->id,
                 'permit_id' => $permit->id,
                 'volume_cubic_meters' => 15,
+                'source' => 'Permit Test Address',
             ]);
         } finally {
             Carbon::setTestNow();
@@ -147,6 +147,7 @@ class PermitTermTest extends TestCase
     {
         return Quarry::create(array_merge([
             'name' => 'Permit Test Quarry',
+            'address' => 'Permit Test Address',
             'latitude' => 12.7567,
             'longitude' => 121.3189,
             'status' => 'active',
