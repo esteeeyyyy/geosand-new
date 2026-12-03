@@ -62,13 +62,13 @@ export default function AdminHauling() {
   useEffect(() => { fetchData(); }, [page]);
 
   const statusBadge = (s) => <span className={`badge ${s==='verified'?'badge-success':s==='pending'?'badge-warning':'badge-danger'}`}>{s}</span>;
-  const menroOfficerName = (record) => {
+  const checkpointName = (record) => {
     const latestVerification = (record.verifications || []).reduce((latest, verification) => {
       if (!latest) return verification;
       return new Date(verification.verified_at) > new Date(latest.verified_at) ? verification : latest;
     }, null);
 
-    return latestVerification?.officer?.name || '—';
+    return latestVerification?.checkpoint?.name || '—';
   };
 
   return (
@@ -161,7 +161,7 @@ export default function AdminHauling() {
       <div className="table-container">
         {loading ? <div className="loader-container"><div className="spinner"/></div> : (
         <table className="table">
-          <thead><tr><th>Tracking Code</th><th>Permittee Name</th><th>Hauler/Operator</th><th>Delivery Receipt No.</th><th>MENRO Officer</th><th>Truck</th><th>Volume</th><th>Material</th><th>Source</th><th>Status</th><th>Date</th></tr></thead>
+          <thead><tr><th>Tracking Code</th><th>Permittee Name</th><th>Hauler/Operator</th><th>Delivery Receipt No.</th><th>Checkpoint</th><th>Truck</th><th>Volume</th><th>Material</th><th>Source</th><th>Status</th><th>Date</th></tr></thead>
           <tbody>
             {records.map(r => (
               <tr key={r.id}>
@@ -169,7 +169,7 @@ export default function AdminHauling() {
                 <td>{r.quarry?.name}</td>
                 <td>{r.hauler_operator_name || r.driver_name || '—'}</td>
                 <td className="text-sm">{r.delivery_receipt_number || '—'}</td>
-                <td>{menroOfficerName(r)}</td>
+                <td>{checkpointName(r)}</td>
                 <td>{r.truck_plate_number}</td>
                 <td>{r.volume_cubic_meters} m³</td>
                 <td>{r.material_type}</td>
