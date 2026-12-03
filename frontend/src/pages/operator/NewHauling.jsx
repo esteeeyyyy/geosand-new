@@ -13,7 +13,8 @@ export default function NewHauling() {
   const isStaff = user?.role === 'quarry_staff';
   const [form, setForm] = useState({
     truck_plate_number: '', volume_cubic_meters: '',
-    material_type: 'Sand', notes: '',
+    material_type: 'Sand', hauler_operator_name: '',
+    delivery_receipt_number: '', notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
@@ -118,6 +119,8 @@ export default function NewHauling() {
               <div><p className="text-xs text-muted">Volume</p><p className="font-medium">{result.volume_cubic_meters} m³</p></div>
               <div><p className="text-xs text-muted">Material</p><p className="font-medium">{result.material_type}</p></div>
               <div><p className="text-xs text-muted">Truck</p><p className="font-medium">{result.truck_plate_number}</p></div>
+              <div><p className="text-xs text-muted">Hauler/Operator</p><p className="font-medium">{result.hauler_operator_name}</p></div>
+              <div><p className="text-xs text-muted">Delivery Receipt</p><p className="font-medium">{result.delivery_receipt_number}</p></div>
             </div>
           </div>
         </div>
@@ -129,7 +132,7 @@ export default function NewHauling() {
             : <button className="btn btn-primary btn-sm" onClick={startLocationSharing}><LocateFixed size={14} /> Share live location</button>}
         </div>
         <div className="flex gap-2 justify-center">
-          <button className="btn btn-primary" onClick={() => { stopLocationSharing(); setResult(null); setForm({ truck_plate_number: '', volume_cubic_meters: '', material_type: 'Sand', notes: '' }); }}>
+          <button className="btn btn-primary" onClick={() => { stopLocationSharing(); setResult(null); setForm({ truck_plate_number: '', volume_cubic_meters: '', material_type: 'Sand', hauler_operator_name: '', delivery_receipt_number: '', notes: '' }); }}>
             New Record
           </button>
           <Link to={isStaff ? '/staff/history' : '/operator/history'} className="btn btn-secondary">View History</Link>
@@ -195,6 +198,16 @@ export default function NewHauling() {
               <label className="form-label">Source *</label>
               <input className="form-input" value={source} placeholder="Permittee address is not set" readOnly aria-readonly="true" required />
               <span className="text-xs text-muted" style={{ marginTop: 4 }}>Automatically based on the assigned permittee's address</span>
+            </div>
+            <div className="grid-2">
+              <div className="form-group">
+                <label className="form-label">Name of Hauler/Operator *</label>
+                <input className="form-input" name="hauler_operator_name" value={form.hauler_operator_name} onChange={handleChange} placeholder="e.g. Juan Cruz" required />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Delivery Receipt Number *</label>
+                <input className="form-input" name="delivery_receipt_number" value={form.delivery_receipt_number} onChange={handleChange} placeholder="e.g. DR-2026-00123" required />
+              </div>
             </div>
             <div className="form-group">
               <label className="form-label">Notes (optional)</label>

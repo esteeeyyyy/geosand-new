@@ -137,6 +137,8 @@ class HaulingRecordController extends Controller
             'truck_plate_number' => 'required|string|max:20',
             'volume_cubic_meters' => 'required|numeric|min:0.01',
             'material_type' => 'required|string|max:100',
+            'hauler_operator_name' => 'required|string|max:255',
+            'delivery_receipt_number' => 'required|string|max:100',
             'notes' => 'nullable|string|max:1000',
         ]);
 

@@ -128,6 +128,8 @@ class PermitTermTest extends TestCase
                     'truck_plate_number' => 'ABC-1234',
                     'volume_cubic_meters' => 15,
                     'material_type' => 'Sand',
+                    'hauler_operator_name' => 'Juan Cruz',
+                    'delivery_receipt_number' => 'DR-2026-00123',
                 ]
             );
 
@@ -137,7 +139,37 @@ class PermitTermTest extends TestCase
                 'permit_id' => $permit->id,
                 'volume_cubic_meters' => 15,
                 'source' => 'Permit Test Address',
+                'hauler_operator_name' => 'Juan Cruz',
+                'delivery_receipt_number' => 'DR-2026-00123',
             ]);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_operator_submission_requires_hauler_and_delivery_receipt(): void
+    {
+        Carbon::setTestNow('2026-06-01 10:00:00');
+
+        try {
+            $quarry = $this->createQuarry();
+            $this->createPermit($quarry, '2026-01-01', 100);
+            $operator = User::factory()->create([
+                'role' => 'quarry_operator',
+                'quarry_id' => $quarry->id,
+                'is_active' => true,
+            ]);
+
+            Sanctum::actingAs($operator);
+            $this->postJson('/api/v1/operator/hauling-records', [
+                'truck_plate_number' => 'ABC-1234',
+                'volume_cubic_meters' => 15,
+                'material_type' => 'Sand',
+            ])->assertUnprocessable()
+                ->assertJsonValidationErrors([
+                    'hauler_operator_name',
+                    'delivery_receipt_number',
+                ]);
         } finally {
             Carbon::setTestNow();
         }
