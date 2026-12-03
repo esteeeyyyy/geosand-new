@@ -40,8 +40,9 @@ export default function CheckpointDashboard() {
     truck_plate_number: '',
     volume_cubic_meters: '',
     material_type: 'Fine Sand',
-    destination: '',
-    driver_name: '',
+    source: '',
+    hauler_operator_name: '',
+    delivery_receipt_number: '',
     notes: '',
     checkpoint_id: '',
     status: 'verified',
@@ -160,7 +161,9 @@ export default function CheckpointDashboard() {
     if (!directForm.volume_cubic_meters || parseFloat(directForm.volume_cubic_meters) <= 0) {
       toast.error('Valid volume in m³ is required'); return;
     }
-    if (!directForm.destination.trim()) { toast.error('Destination is required'); return; }
+    if (!directForm.source.trim()) { toast.error('Source is required'); return; }
+    if (!directForm.hauler_operator_name.trim()) { toast.error('Name of Hauler/Operator is required'); return; }
+    if (!directForm.delivery_receipt_number.trim()) { toast.error('Delivery receipt number is required'); return; }
     if (!directForm.checkpoint_id) { toast.error('Please select a checkpoint station'); return; }
     if (!directForm.verified_at) { toast.error('Verification date and time is required'); return; }
     if (directForm.status === 'rejected' && !directForm.remarks.trim()) {
@@ -191,8 +194,9 @@ export default function CheckpointDashboard() {
         checkpoint_id: '',
         truck_plate_number: '',
         volume_cubic_meters: '',
-        destination: '',
-        driver_name: '',
+        source: '',
+        hauler_operator_name: '',
+        delivery_receipt_number: '',
         notes: '',
         remarks: '',
         verified_at: DEFAULT_VERIFICATION_DATE,
@@ -381,7 +385,7 @@ export default function CheckpointDashboard() {
                 </div>
               </div>
 
-              <div className="grid-3">
+              <div className="grid-2">
                 <div className="form-group">
                   <label className="form-label" htmlFor="direct-verification-date">Verification Date &amp; Time <span style={{ color: 'var(--danger)' }}>*</span></label>
                   <input
@@ -395,28 +399,44 @@ export default function CheckpointDashboard() {
                   <span className="text-muted" style={{ fontSize: '0.72rem', marginTop: 4 }}>Enter the actual checkpoint verification time</span>
                 </div>
 
-                {/* Destination */}
+                {/* Source */}
                 <div className="form-group">
-                  <label className="form-label">Destination <span style={{ color: 'var(--danger)' }}>*</span></label>
+                  <label className="form-label">Source <span style={{ color: 'var(--danger)' }}>*</span></label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="e.g. Brgy. Central Construction Site"
-                    value={directForm.destination}
-                    onChange={(e) => setDirectForm({ ...directForm, destination: e.target.value })}
+                    placeholder="e.g. Brgy. Central Quarry"
+                    value={directForm.source}
+                    onChange={(e) => setDirectForm({ ...directForm, source: e.target.value })}
                     required
                   />
                 </div>
+              </div>
 
-                {/* Driver Name */}
+              <div className="grid-2">
+                {/* Hauler / Operator */}
                 <div className="form-group">
-                  <label className="form-label">Driver Name <span className="text-muted">(optional)</span></label>
+                  <label className="form-label">Name of Hauler/Operator <span style={{ color: 'var(--danger)' }}>*</span></label>
                   <input
                     type="text"
                     className="form-input"
                     placeholder="e.g. Juan Cruz"
-                    value={directForm.driver_name}
-                    onChange={(e) => setDirectForm({ ...directForm, driver_name: e.target.value })}
+                    value={directForm.hauler_operator_name}
+                    onChange={(e) => setDirectForm({ ...directForm, hauler_operator_name: e.target.value })}
+                    required
+                  />
+                </div>
+
+                {/* Delivery Receipt Number */}
+                <div className="form-group">
+                  <label className="form-label">Delivery Receipt Number <span style={{ color: 'var(--danger)' }}>*</span></label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. DR-2026-00123"
+                    value={directForm.delivery_receipt_number}
+                    onChange={(e) => setDirectForm({ ...directForm, delivery_receipt_number: e.target.value })}
+                    required
                   />
                 </div>
               </div>

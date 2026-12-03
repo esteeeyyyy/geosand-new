@@ -52,7 +52,9 @@ class CheckpointVerificationDateTest extends TestCase
             'truck_plate_number' => 'XYZ-9876',
             'volume_cubic_meters' => 12,
             'material_type' => 'Fine Sand',
-            'destination' => 'Test Site',
+            'source' => 'Test Quarry Source',
+            'hauler_operator_name' => 'Test Hauler',
+            'delivery_receipt_number' => 'DR-2026-0001',
             'checkpoint_id' => $checkpoint->id,
             'status' => 'rejected',
             'remarks' => 'Test rejection',
@@ -63,10 +65,35 @@ class CheckpointVerificationDateTest extends TestCase
 
         $this->assertSame('2026-11-20 09:45:00', $haulingRecord->hauled_at->format('Y-m-d H:i:s'));
         $this->assertSame('GS-20261120-', substr($haulingRecord->tracking_code, 0, 12));
+        $this->assertSame('Test Quarry Source', $haulingRecord->source);
+        $this->assertSame('Test Hauler', $haulingRecord->hauler_operator_name);
+        $this->assertSame('DR-2026-0001', $haulingRecord->delivery_receipt_number);
         $this->assertDatabaseHas('checkpoint_verifications', [
             'hauling_record_id' => $haulingRecord->id,
             'verified_at' => '2026-11-20 09:45:00',
         ]);
+    }
+
+    public function test_direct_entry_requires_hauler_source_and_delivery_receipt(): void
+    {
+        [$officer, , $quarry, $checkpoint] = $this->records();
+
+        Sanctum::actingAs($officer);
+        $this->postJson('/api/v1/checkpoint/direct-verify', [
+            'quarry_id' => $quarry->id,
+            'truck_plate_number' => 'REQ-1234',
+            'volume_cubic_meters' => 12,
+            'material_type' => 'Fine Sand',
+            'checkpoint_id' => $checkpoint->id,
+            'status' => 'rejected',
+            'remarks' => 'Test rejection',
+            'verified_at' => '2026-11-20T09:45',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'source',
+                'hauler_operator_name',
+                'delivery_receipt_number',
+            ]);
     }
 
     private function records(): array
