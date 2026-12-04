@@ -160,7 +160,6 @@ class CheckpointController extends Controller
         $validated = $request->validate([
             'checkpoint_id' => 'required|exists:checkpoints,id',
             'status'        => 'required|in:verified,rejected',
-            'verified_at'   => 'required|date_format:Y-m-d\\TH:i',
             'remarks'       => 'nullable|string|max:1000',
             'permit_photo'  => 'nullable|file|mimes:jpeg,jpg,png,webp|max:8192',
         ]);
@@ -180,7 +179,7 @@ class CheckpointController extends Controller
             'status'            => $validated['status'],
             'remarks'           => $validated['remarks'] ?? null,
             'permit_photo_path' => $photoPath,
-            'verified_at'       => Carbon::createFromFormat('Y-m-d\\TH:i', $validated['verified_at']),
+            'verified_at'       => now(),
         ]);
 
         // Update hauling record status
@@ -233,7 +232,6 @@ class CheckpointController extends Controller
             'notes'               => 'nullable|string|max:1000',
             'checkpoint_id'       => 'required|exists:checkpoints,id',
             'status'              => 'required|in:verified,rejected',
-            'verified_at'         => 'required|date_format:Y-m-d\\TH:i',
             'remarks'             => 'nullable|string|max:1000',
             'permit_photo'        => 'nullable|file|mimes:jpeg,jpg,png,webp|max:8192',
         ]);
@@ -246,7 +244,7 @@ class CheckpointController extends Controller
             ]);
         }
         $operatorId = $quarry->operator?->id ?? $request->user()->id;
-        $hauledAt = Carbon::createFromFormat('Y-m-d\\TH:i', $validated['verified_at']);
+        $hauledAt = now();
         $permit = $quarry->permitForDate($hauledAt);
 
         if ($validated['status'] === 'verified' && !$permit) {

@@ -7,8 +7,6 @@ import toast from 'react-hot-toast';
 import Pagination from '../../components/Pagination';
 import SearchableSelect from '../../components/SearchableSelect';
 
-const DEFAULT_VERIFICATION_DATE = '2026-11-01T00:00';
-
 export default function CheckpointDashboard() {
   const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'direct'
@@ -25,8 +23,8 @@ export default function CheckpointDashboard() {
   const [modal, setModal] = useState(null); // { record, action: 'verified'|'rejected' }
   const [remarks, setRemarks] = useState('');
   const [selectedCheckpoint, setSelectedCheckpoint] = useState('');
-  const [verificationDate, setVerificationDate] = useState(DEFAULT_VERIFICATION_DATE);
   const [submitting, setSubmitting] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
 
   // Permit photo state for modal
   const [permitPhoto, setPermitPhoto]     = useState(null);
@@ -45,7 +43,6 @@ export default function CheckpointDashboard() {
     notes: '',
     checkpoint_id: '',
     status: 'verified',
-    verified_at: DEFAULT_VERIFICATION_DATE,
     remarks: '',
   });
   const [directPhoto, setDirectPhoto]     = useState(null);
@@ -56,6 +53,11 @@ export default function CheckpointDashboard() {
   const directGalleryRef = useRef(null);
   const selectedDirectQuarry = quarries.find((quarry) => String(quarry.id) === String(directForm.quarry_id));
   const directSource = selectedDirectQuarry?.address?.trim() || '';
+  const automaticDateTime = currentTime.toLocaleString('en-PH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Manila',
+  });
 
   const fetchData = (p = page) => {
     setLoading(true);
@@ -78,12 +80,15 @@ export default function CheckpointDashboard() {
   };
 
   useEffect(() => { fetchData(); }, [page]);
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   // Handle Photo for Pending Modal
   const openAction = (record, action) => {
     setModal({ record, action });
     setRemarks('');
     setSelectedCheckpoint(checkpoints[0]?.id?.toString() || '');
-    setVerificationDate(DEFAULT_VERIFICATION_DATE);
     setPermitPhoto(null);
     setPermitPreview(null);
     if (cameraInputRef.current)  cameraInputRef.current.value  = '';
@@ -107,7 +112,6 @@ export default function CheckpointDashboard() {
 
   const handleSubmit = async () => {
     if (!selectedCheckpoint) { toast.error('Select a checkpoint'); return; }
-    if (!verificationDate) { toast.error('Verification date and time is required'); return; }
     if (modal.action === 'rejected' && !remarks.trim()) { toast.error('Remarks are required when rejecting'); return; }
 
     const isVerify = modal.action === 'verified';
@@ -124,7 +128,6 @@ export default function CheckpointDashboard() {
       await verifyRecord(modal.record.id, {
         checkpoint_id: parseInt(selectedCheckpoint),
         status: modal.action,
-        verified_at: verificationDate,
         remarks: remarks || null,
         permit_photo: permitPhoto || null,
       });
@@ -166,7 +169,6 @@ export default function CheckpointDashboard() {
     if (!directForm.hauler_operator_name.trim()) { toast.error('Name of Hauler/Operator is required'); return; }
     if (!directForm.delivery_receipt_number.trim()) { toast.error('Delivery receipt number is required'); return; }
     if (!directForm.checkpoint_id) { toast.error('Please select a checkpoint station'); return; }
-    if (!directForm.verified_at) { toast.error('Verification date and time is required'); return; }
     if (directForm.status === 'rejected' && !directForm.remarks.trim()) {
       toast.error('Remarks are required when rejecting'); return;
     }
@@ -199,7 +201,6 @@ export default function CheckpointDashboard() {
         delivery_receipt_number: '',
         notes: '',
         remarks: '',
-        verified_at: DEFAULT_VERIFICATION_DATE,
       }));
       clearDirectPhoto();
       fetchData();
@@ -387,16 +388,11 @@ export default function CheckpointDashboard() {
 
               <div className="grid-2">
                 <div className="form-group">
-                  <label className="form-label" htmlFor="direct-verification-date">Verification Date &amp; Time <span style={{ color: 'var(--danger)' }}>*</span></label>
-                  <input
-                    id="direct-verification-date"
-                    type="datetime-local"
-                    className="form-input"
-                    value={directForm.verified_at}
-                    onChange={(e) => setDirectForm({ ...directForm, verified_at: e.target.value })}
-                    required
-                  />
-                  <span className="text-muted" style={{ fontSize: '0.72rem', marginTop: 4 }}>Enter the actual checkpoint verification time</span>
+                  <label className="form-label">Verification Date &amp; Time</label>
+                  <div className="form-input" style={{ background: 'var(--gray-50)', color: 'var(--text-secondary)', cursor: 'default' }}>
+                    {automaticDateTime}
+                  </div>
+                  <span className="text-muted" style={{ fontSize: '0.72rem', marginTop: 4 }}>Automatically set when submitted</span>
                 </div>
 
                 {/* Source */}
@@ -604,15 +600,11 @@ export default function CheckpointDashboard() {
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="verification-date">Verification Date &amp; Time <span style={{ color: 'var(--danger)' }}>*</span></label>
-                <input
-                  id="verification-date"
-                  type="datetime-local"
-                  className="form-input"
-                  value={verificationDate}
-                  onChange={(e) => setVerificationDate(e.target.value)}
-                  required
-                />
+                <label className="form-label">Verification Date &amp; Time</label>
+                <div className="form-input" style={{ background: 'var(--gray-50)', color: 'var(--text-secondary)', cursor: 'default' }}>
+                  {automaticDateTime}
+                </div>
+                <span className="text-muted" style={{ fontSize: '0.72rem', marginTop: 4 }}>Automatically set when submitted</span>
               </div>
 
               <div className="form-group">

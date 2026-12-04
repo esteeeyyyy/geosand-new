@@ -14,13 +14,12 @@ export const getVerificationHistory = (params) => api.get('/checkpoint/history',
 /**
  * Verify or reject a hauling record.
  * @param {number} id  - HaulingRecord ID
- * @param {{ checkpoint_id, status, verified_at, remarks, permit_photo?: File }} data
+ * @param {{ checkpoint_id, status, remarks, permit_photo?: File }} data
  */
 export const verifyRecord = (id, data) => {
   const fd = new FormData();
   fd.append('checkpoint_id', data.checkpoint_id);
   fd.append('status', data.status);
-  fd.append('verified_at', data.verified_at);
   if (data.remarks)      fd.append('remarks', data.remarks);
   if (data.permit_photo) fd.append('permit_photo', data.permit_photo);
   return api.post(`/checkpoint/verify/${id}`, fd, {
@@ -39,7 +38,6 @@ export const directVerifyRecord = (data) => {
   if (data.notes)        fd.append('notes', data.notes);
   fd.append('checkpoint_id', data.checkpoint_id);
   fd.append('status', data.status);
-  fd.append('verified_at', data.verified_at);
   if (data.remarks)      fd.append('remarks', data.remarks);
   if (data.permit_photo) fd.append('permit_photo', data.permit_photo);
   return api.post('/checkpoint/direct-verify', fd, {

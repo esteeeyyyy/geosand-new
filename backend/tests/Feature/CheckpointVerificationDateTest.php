@@ -6,6 +6,7 @@ use App\Models\Checkpoint;
 use App\Models\HaulingRecord;
 use App\Models\Quarry;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -14,8 +15,9 @@ class CheckpointVerificationDateTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_officer_supplied_date_is_stored_for_pending_verification(): void
+    public function test_current_date_is_stored_for_pending_verification(): void
     {
+        Carbon::setTestNow('2026-11-15 14:30:00');
         [$officer, $operator, $quarry, $checkpoint] = $this->records();
         $haulingRecord = HaulingRecord::create([
             'tracking_code' => 'GS-PENDING-DATE',
@@ -33,17 +35,19 @@ class CheckpointVerificationDateTest extends TestCase
         $this->postJson("/api/v1/checkpoint/verify/{$haulingRecord->id}", [
             'checkpoint_id' => $checkpoint->id,
             'status' => 'verified',
-            'verified_at' => '2026-11-15T14:30',
+            'verified_at' => '2000-01-01T00:00',
         ])->assertOk();
 
         $this->assertDatabaseHas('checkpoint_verifications', [
             'hauling_record_id' => $haulingRecord->id,
             'verified_at' => '2026-11-15 14:30:00',
         ]);
+        Carbon::setTestNow();
     }
 
-    public function test_officer_supplied_date_is_used_for_direct_entry(): void
+    public function test_current_date_is_used_for_direct_entry(): void
     {
+        Carbon::setTestNow('2026-11-20 09:45:00');
         [$officer, , $quarry, $checkpoint] = $this->records();
 
         Sanctum::actingAs($officer);
@@ -57,7 +61,6 @@ class CheckpointVerificationDateTest extends TestCase
             'checkpoint_id' => $checkpoint->id,
             'status' => 'rejected',
             'remarks' => 'Test rejection',
-            'verified_at' => '2026-11-20T09:45',
         ])->assertCreated();
 
         $haulingRecord = HaulingRecord::where('truck_plate_number', 'XYZ-9876')->firstOrFail();
@@ -71,6 +74,7 @@ class CheckpointVerificationDateTest extends TestCase
             'hauling_record_id' => $haulingRecord->id,
             'verified_at' => '2026-11-20 09:45:00',
         ]);
+        Carbon::setTestNow();
     }
 
     public function test_direct_entry_requires_hauler_and_delivery_receipt(): void
@@ -86,7 +90,6 @@ class CheckpointVerificationDateTest extends TestCase
             'checkpoint_id' => $checkpoint->id,
             'status' => 'rejected',
             'remarks' => 'Test rejection',
-            'verified_at' => '2026-11-20T09:45',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors([
                 'hauler_operator_name',
@@ -110,7 +113,6 @@ class CheckpointVerificationDateTest extends TestCase
             'checkpoint_id' => $checkpoint->id,
             'status' => 'rejected',
             'remarks' => 'Test rejection',
-            'verified_at' => '2026-11-20T09:45',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('quarry_id');
     }
