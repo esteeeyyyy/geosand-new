@@ -10,6 +10,8 @@ use InvalidArgumentException;
 
 class BackfillHaulingHistory extends Command
 {
+    private array $permitteePoolsByDate = [];
+
     private const MATERIAL_POOL = [
         'Sand',
         'Sand',
@@ -163,12 +165,13 @@ class BackfillHaulingHistory extends Command
             $rowsByCode = $templates->mapWithKeys(function (object $template) use ($month, $permitsByQuarry): array {
                 $hauledAt = $this->targetDate($template->hauled_at, $month);
                 $trackingCode = sprintf('GS-HIST-%s-%06d', $month->format('Ym'), $template->id);
+                $permittee = $this->randomizedPermittee($trackingCode, $hauledAt);
 
                 return [$trackingCode => [
                     'tracking_code' => $trackingCode,
-                    'quarry_id' => $template->quarry_id,
-                    'permit_id' => $this->permitFor($template->quarry_id, $hauledAt, $permitsByQuarry),
-                    'operator_id' => $template->operator_id,
+                    'quarry_id' => $permittee['quarry_id'] ?? $template->quarry_id,
+                    'permit_id' => $permittee['permit_id'] ?? $this->permitFor($template->quarry_id, $hauledAt, $permitsByQuarry),
+                    'operator_id' => $permittee['operator_id'] ?? $template->operator_id,
                     'truck_plate_number' => $template->truck_plate_number,
                     'volume_cubic_meters' => $this->randomizedVolume(
                         $trackingCode,
@@ -177,7 +180,7 @@ class BackfillHaulingHistory extends Command
                     ),
                     'material_type' => $this->randomizedMaterial($trackingCode),
                     'destination' => $template->destination,
-                    'source' => $template->source,
+                    'source' => $permittee['address'] ?? $template->source,
                     'hauler_operator_name' => $template->hauler_operator_name,
                     'delivery_receipt_number' => $template->delivery_receipt_number,
                     'notes' => $this->historicalNotes($template->notes, $month),
@@ -284,6 +287,49 @@ class BackfillHaulingHistory extends Command
     private function randomizedMaterial(string $trackingCode): string
     {
         return self::MATERIAL_POOL[$this->hashModulo("material:{$trackingCode}", count(self::MATERIAL_POOL))];
+    }
+
+    /**
+     * Pick a real quarry, permit, and operator combination valid on the
+     * generated hauling date. Stable hashing keeps reruns consistent.
+     *
+     * @return array{quarry_id: int, permit_id: int, operator_id: int, address: ?string}|null
+     */
+    private function randomizedPermittee(string $trackingCode, CarbonImmutable $hauledAt): ?array
+    {
+        $date = $hauledAt->toDateString();
+        $eligible = $this->permitteePoolsByDate[$date] ??= DB::table('quarries')
+                ->join('quarry_permits', 'quarry_permits.quarry_id', '=', 'quarries.id')
+                ->join('users', function ($join): void {
+                    $join->on('users.quarry_id', '=', 'quarries.id')
+                        ->where('users.role', '=', 'quarry_operator')
+                        ->where('users.is_active', '=', true);
+                })
+                ->whereIn('quarries.status', ['active', 'pending'])
+                ->whereDate('quarry_permits.issued_at', '<=', $date)
+                ->whereDate('quarry_permits.expires_at', '>=', $date)
+                ->orderBy('quarries.id')
+                ->orderBy('quarry_permits.id')
+                ->orderBy('users.id')
+                ->get([
+                    'quarries.id as quarry_id',
+                    'quarries.address',
+                    'quarry_permits.id as permit_id',
+                    'users.id as operator_id',
+                ]);
+
+        if ($eligible->isEmpty()) {
+            return null;
+        }
+
+        $selected = $eligible[$this->hashModulo("permittee:{$trackingCode}", $eligible->count())];
+
+        return [
+            'quarry_id' => (int) $selected->quarry_id,
+            'permit_id' => (int) $selected->permit_id,
+            'operator_id' => (int) $selected->operator_id,
+            'address' => $selected->address,
+        ];
     }
 
     private function randomizedVolume(
