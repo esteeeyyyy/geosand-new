@@ -307,6 +307,7 @@ class BackfillHaulingHistory extends Command
                         ->where('users.is_active', '=', true);
                 })
                 ->where('quarries.status', '=', 'active')
+                ->where('quarries.name', '<>', 'Demo Permittee')
                 ->orderBy('quarries.id')
                 ->orderBy('users.id')
                 ->get([
