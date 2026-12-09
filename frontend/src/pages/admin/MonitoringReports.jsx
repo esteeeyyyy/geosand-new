@@ -93,6 +93,7 @@ export default function MonitoringReports() {
   if (!data) return <div className="empty-state"><h3>Monitoring data is unavailable</h3></div>;
 
   const { stats, predictive_analysis: prediction } = data;
+  const forecastMethod = prediction?.model_info?.forecast_method?.replaceAll('_', ' ') || 'adaptive model';
 
   return (
     <div className={`animate-fadeIn monitoring-report ${showInspection ? 'form-page-open' : ''}`}>
@@ -135,7 +136,7 @@ export default function MonitoringReports() {
           </div>
         </div>
         <div className="card">
-          <div className="card-header"><h3><Cpu size={18} /> Naive Bayes productivity</h3><span className="badge badge-info">All-time history</span></div>
+          <div className="card-header"><h3><Cpu size={18} /> Adaptive productivity forecast</h3><span className="badge badge-info">Backtested · {forecastMethod}</span></div>
           <div className="card-body">
             <ResponsiveContainer width="100%" height={270}>
               <LineChart data={forecastData}>
@@ -150,6 +151,7 @@ export default function MonitoringReports() {
               <span className="nb-result-grade" style={{ color: prediction.color }}>{prediction.classification}</span>
               <span><strong>{prediction.classification_label}</strong><small>{prediction.confidence}% posterior confidence · LOW {Math.round((prediction.probabilities?.low || 0) * 100)}% · STABLE {Math.round((prediction.probabilities?.stable || 0) * 100)}% · HIGH {Math.round((prediction.probabilities?.high || 0) * 100)}%</small></span>
             </div> : <div className="nb-result"><span><strong>Insufficient production data</strong><small>{prediction?.message}</small></span></div>}
+            {prediction?.status === 'ready' && <p className="text-xs text-muted" style={{ marginTop: 8, textTransform: 'capitalize' }}>{forecastMethod} selected from {prediction.model_info.validation_periods} historical backtests · {prediction.model_info.validation_smape_pct}% average validation error</p>}
             <p className="text-xs text-muted" style={{ marginTop: 8 }}>{prediction?.recommendation || prediction?.quota_depletion_forecast}</p>
           </div>
         </div>

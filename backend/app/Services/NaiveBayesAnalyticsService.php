@@ -9,7 +9,6 @@ class NaiveBayesAnalyticsService
             'prior' => 0.30,
             'label' => 'Low productivity',
             'color' => '#EF4444',
-            'factor' => 0.90,
             'features' => [
                 'volume_ratio' => ['mu' => 0.65, 'var' => 0.04],
                 'momentum_pct' => ['mu' => -15.0, 'var' => 100.0],
@@ -21,7 +20,6 @@ class NaiveBayesAnalyticsService
             'prior' => 0.45,
             'label' => 'Stable productivity',
             'color' => '#0F766E',
-            'factor' => 1.00,
             'features' => [
                 'volume_ratio' => ['mu' => 1.00, 'var' => 0.04],
                 'momentum_pct' => ['mu' => 0.0, 'var' => 100.0],
@@ -33,7 +31,6 @@ class NaiveBayesAnalyticsService
             'prior' => 0.25,
             'label' => 'High productivity',
             'color' => '#2563EB',
-            'factor' => 1.10,
             'features' => [
                 'volume_ratio' => ['mu' => 1.35, 'var' => 0.06],
                 'momentum_pct' => ['mu' => 15.0, 'var' => 144.0],
@@ -92,7 +89,10 @@ class NaiveBayesAnalyticsService
     {
         $rows = array_values(array_filter(array_map(function ($row) {
             $volume = (float) ($row['total_volume'] ?? 0);
-            if ($volume <= 0) return null;
+            if ($volume <= 0) {
+                return null;
+            }
+
             return ['volume' => $volume, 'count' => max(0, (int) ($row['count'] ?? 0))];
         }, $history)));
 
@@ -123,18 +123,15 @@ class NaiveBayesAnalyticsService
             'load_ratio' => $recentLoads / $averageLoads,
         ];
         $classification = $this->classify($features, self::PRODUCTIVITY_MODEL);
-        $classConfig = self::PRODUCTIVITY_MODEL[$classification['class']];
-        $classFactor = $classConfig['factor'];
-        $momentumFactor = ($momentum / 100) * 0.25;
-        $confidence = $classification['confidence'] / 100;
-        $uncertainty = max(0.08, 0.22 * (1 - $confidence));
+        $forecastModel = $this->selectForecastModel($volumes);
+        $forecastMethod = $forecastModel['method'];
+        $validationError = $forecastModel['smape'];
+        $uncertainty = max(0.05, min(0.40, $forecastModel['rmse_ratio']));
         $forecast = [];
 
         for ($index = 0; $index < $months; $index++) {
-            $decay = 1 / ($index + 1);
-            $factor = 1 + (($classFactor - 1) * $decay) + ($momentumFactor * $decay);
-            $predicted = max(0, $recentAverage * pow($factor, $index + 1));
-            $band = $uncertainty + ($index * 0.025);
+            $predicted = max(0, $this->forecastWith($forecastMethod, $volumes, $index + 1));
+            $band = min(0.50, $uncertainty * sqrt(1 + ($index * 0.35)));
             $forecast[] = [
                 'offset' => $index + 1,
                 'predicted_volume' => round($predicted, 2),
@@ -162,12 +159,138 @@ class NaiveBayesAnalyticsService
             'input_metrics' => array_map(fn ($value) => round($value, 4), $features),
             'model_info' => [
                 'algorithm' => 'Gaussian Naive Bayes',
-                'purpose' => 'Productivity class and class-conditioned volume forecast',
+                'purpose' => 'Productivity classification with a backtested volume forecast',
                 'classes' => ['LOW', 'STABLE', 'HIGH'],
                 'training_basis' => 'Domain-calibrated priors with observed quarry production features',
                 'periods_evaluated' => count($rows),
+                'forecast_algorithm' => 'Walk-forward model selection',
+                'forecast_method' => $forecastMethod,
+                'validation_smape_pct' => round($validationError * 100, 2),
+                'validation_periods' => $forecastModel['validation_periods'],
             ],
         ];
+    }
+
+    /**
+     * Select the forecasting method that made the smallest error when each
+     * historical month was treated as an unseen future month.
+     *
+     * @param  array<int, float|int>  $volumes
+     * @return array{method: string, smape: float, rmse_ratio: float, validation_periods: int}
+     */
+    private function selectForecastModel(array $volumes): array
+    {
+        $methods = ['recent_average', 'last_value', 'linear_trend', 'damped_holt'];
+        $validationStart = 3;
+
+        if (count($volumes) >= 15) {
+            $methods[] = 'seasonal_naive';
+            $validationStart = 12;
+        }
+
+        $scores = [];
+        foreach ($methods as $method) {
+            $absolutePercentageErrors = [];
+            $squaredPercentageErrors = [];
+
+            for ($index = $validationStart; $index < count($volumes); $index++) {
+                $training = array_slice($volumes, 0, $index);
+                $actual = (float) $volumes[$index];
+                $predicted = max(0, $this->forecastWith($method, $training, 1));
+                $scale = max(($actual + abs($predicted)) / 2, 1.0);
+                $percentageError = abs($actual - $predicted) / $scale;
+
+                $absolutePercentageErrors[] = $percentageError;
+                $squaredPercentageErrors[] = pow(($actual - $predicted) / max($actual, 1.0), 2);
+            }
+
+            $periods = count($absolutePercentageErrors);
+            $scores[$method] = [
+                'method' => $method,
+                'smape' => $periods > 0 ? array_sum($absolutePercentageErrors) / $periods : 1.0,
+                'rmse_ratio' => $periods > 0 ? sqrt(array_sum($squaredPercentageErrors) / $periods) : 0.20,
+                'validation_periods' => $periods,
+            ];
+        }
+
+        uasort($scores, function (array $left, array $right): int {
+            $errorComparison = $left['smape'] <=> $right['smape'];
+
+            return $errorComparison !== 0
+                ? $errorComparison
+                : $left['rmse_ratio'] <=> $right['rmse_ratio'];
+        });
+
+        return reset($scores);
+    }
+
+    /**
+     * @param  array<int, float|int>  $history
+     */
+    private function forecastWith(string $method, array $history, int $horizon): float
+    {
+        $values = array_map('floatval', array_values($history));
+        $count = count($values);
+        if ($count === 0) {
+            return 0.0;
+        }
+
+        if ($method === 'last_value') {
+            return $values[$count - 1];
+        }
+
+        if ($method === 'seasonal_naive' && $count >= 12) {
+            $seasonIndex = ($count - 12 + (($horizon - 1) % 12)) % $count;
+
+            return $values[$seasonIndex];
+        }
+
+        if ($method === 'linear_trend') {
+            $window = array_slice($values, -min(12, $count));
+            $windowCount = count($window);
+            $xMean = ($windowCount - 1) / 2;
+            $yMean = array_sum($window) / $windowCount;
+            $numerator = 0.0;
+            $denominator = 0.0;
+
+            foreach ($window as $index => $value) {
+                $numerator += ($index - $xMean) * ($value - $yMean);
+                $denominator += pow($index - $xMean, 2);
+            }
+
+            $slope = $denominator > 0 ? $numerator / $denominator : 0.0;
+            $recentMean = array_sum(array_slice($values, -min(6, $count))) / min(6, $count);
+            $prediction = $window[$windowCount - 1] + ($slope * (1 - pow(0.80, $horizon)) / 0.20);
+
+            return max($recentMean * 0.50, min($recentMean * 1.50, $prediction));
+        }
+
+        if ($method === 'damped_holt') {
+            if ($count === 1) {
+                return $values[0];
+            }
+
+            $alpha = 0.40;
+            $beta = 0.20;
+            $damping = 0.80;
+            $level = $values[0];
+            $trend = $values[1] - $values[0];
+
+            for ($index = 1; $index < $count; $index++) {
+                $previousLevel = $level;
+                $level = ($alpha * $values[$index]) + ((1 - $alpha) * ($level + ($damping * $trend)));
+                $trend = ($beta * ($level - $previousLevel)) + ((1 - $beta) * $damping * $trend);
+            }
+
+            $prediction = $level + ($trend * $damping * (1 - pow($damping, $horizon)) / (1 - $damping));
+            $recentMean = array_sum(array_slice($values, -min(6, $count))) / min(6, $count);
+
+            return max($recentMean * 0.50, min($recentMean * 1.50, $prediction));
+        }
+
+        $window = array_slice($values, -min(6, $count));
+
+        return array_sum($window) / count($window);
     }
 
     public function analyzeEnvironment(array $records): array
@@ -182,7 +305,9 @@ class NaiveBayesAnalyticsService
                 fn ($record) => isset($record[$column]) && $record[$column] !== null ? (float) $record[$column] : null,
                 $records
             ), fn ($value) => $value !== null));
-            if ($values !== []) $features[$column] = array_sum($values) / count($values);
+            if ($values !== []) {
+                $features[$column] = array_sum($values) / count($values);
+            }
         }
 
         $riskScores = ['low' => 0.0, 'moderate' => 1.0, 'high' => 2.0];
@@ -190,7 +315,9 @@ class NaiveBayesAnalyticsService
             fn ($record) => isset($riskScores[$record['flood_risk'] ?? '']) ? $riskScores[$record['flood_risk']] : null,
             $records
         ), fn ($value) => $value !== null));
-        if ($floodValues !== []) $features['flood_risk_score'] = array_sum($floodValues) / count($floodValues);
+        if ($floodValues !== []) {
+            $features['flood_risk_score'] = array_sum($floodValues) / count($floodValues);
+        }
 
         if ($features === []) {
             return $this->insufficient('environment', 'Field measurements are required for Naive Bayes environmental classification.');
@@ -223,7 +350,9 @@ class NaiveBayesAnalyticsService
         foreach ($model as $class => $config) {
             $logLikelihood = log($config['prior']);
             foreach ($features as $feature => $value) {
-                if (!isset($config['features'][$feature])) continue;
+                if (! isset($config['features'][$feature])) {
+                    continue;
+                }
                 $params = $config['features'][$feature];
                 $logLikelihood += log(max($this->gaussianPdf((float) $value, $params['mu'], $params['var']), 1e-12));
             }
@@ -259,6 +388,7 @@ class NaiveBayesAnalyticsService
     private function gaussianPdf(float $value, float $mean, float $variance): float
     {
         $variance = max($variance, 1e-6);
+
         return (1 / sqrt(2 * M_PI * $variance)) * exp(-pow($value - $mean, 2) / (2 * $variance));
     }
 
