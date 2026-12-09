@@ -10,6 +10,23 @@ use InvalidArgumentException;
 
 class BackfillHaulingHistory extends Command
 {
+    private const MATERIAL_POOL = [
+        'Sand',
+        'Sand',
+        'Sand',
+        'Coarse Sand',
+        'Coarse Sand',
+        'Fine Sand',
+        'Fine Sand',
+        'River Sand',
+        'Gravel',
+        'Gravel',
+        'Crushed Rock',
+        'Crushed Rock',
+        'Boulders',
+        'Base Coarse',
+    ];
+
     protected $signature = 'geosand:backfill-hauling-history
         {--from=2025-02 : First month to generate (YYYY-MM)}
         {--to=2026-11 : Last month to generate (YYYY-MM)}
@@ -153,8 +170,12 @@ class BackfillHaulingHistory extends Command
                     'permit_id' => $this->permitFor($template->quarry_id, $hauledAt, $permitsByQuarry),
                     'operator_id' => $template->operator_id,
                     'truck_plate_number' => $template->truck_plate_number,
-                    'volume_cubic_meters' => $template->volume_cubic_meters,
-                    'material_type' => $template->material_type,
+                    'volume_cubic_meters' => $this->randomizedVolume(
+                        $trackingCode,
+                        (float) $template->volume_cubic_meters,
+                        $month,
+                    ),
+                    'material_type' => $this->randomizedMaterial($trackingCode),
                     'destination' => $template->destination,
                     'source' => $template->source,
                     'hauler_operator_name' => $template->hauler_operator_name,
@@ -258,5 +279,31 @@ class BackfillHaulingHistory extends Command
             $notes,
             "Historical record generated from January 2025 template for {$month->format('F Y')}.",
         ])->filter(fn (?string $line): bool => filled($line))->implode("\n");
+    }
+
+    private function randomizedMaterial(string $trackingCode): string
+    {
+        return self::MATERIAL_POOL[$this->hashModulo("material:{$trackingCode}", count(self::MATERIAL_POOL))];
+    }
+
+    private function randomizedVolume(
+        string $trackingCode,
+        float $templateVolume,
+        CarbonImmutable $month,
+    ): float {
+        // Deterministic hashes keep reruns idempotent while producing visibly
+        // different totals from month to month and trip to trip.
+        $monthFactor = 0.75 + ($this->hashModulo('month-volume:'.$month->format('Ym'), 51) / 100);
+        $recordFactor = 0.85 + ($this->hashModulo("record-volume:{$trackingCode}", 31) / 100);
+        $volume = round($templateVolume * $monthFactor * $recordFactor * 2) / 2;
+
+        return max(3, min(30, $volume));
+    }
+
+    private function hashModulo(string $value, int $modulus): int
+    {
+        $unsignedHash = (int) sprintf('%u', crc32($value));
+
+        return $unsignedHash % $modulus;
     }
 }
