@@ -301,19 +301,12 @@ class BackfillHaulingHistory extends Command
     {
         $date = $hauledAt->toDateString();
         $eligible = $this->permitteePoolsByDate[$date] ??= DB::table('quarries')
-                ->join('users', function ($join): void {
-                    $join->on('users.quarry_id', '=', 'quarries.id')
-                        ->where('users.role', '=', 'quarry_operator')
-                        ->where('users.is_active', '=', true);
-                })
                 ->where('quarries.status', '=', 'active')
                 ->where('quarries.name', '<>', 'Demo Permittee')
                 ->orderBy('quarries.id')
-                ->orderBy('users.id')
                 ->get([
                     'quarries.id as quarry_id',
                     'quarries.address',
-                    'users.id as operator_id',
                 ]);
 
         if ($eligible->isEmpty()) {
@@ -330,7 +323,7 @@ class BackfillHaulingHistory extends Command
                 ->whereDate('expires_at', '>=', $date)
                 ->orderByDesc('issued_at')
                 ->value('id'),
-            'operator_id' => (int) $selected->operator_id,
+            'operator_id' => null,
             'address' => $selected->address,
         ];
     }
