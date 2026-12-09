@@ -12,6 +12,8 @@ class BackfillHaulingHistory extends Command
 {
     private array $permitteePoolsByDate = [];
 
+    private array $permitIdsByQuarryAndDate = [];
+
     private const MATERIAL_POOL = [
         'Sand',
         'Sand',
@@ -299,22 +301,17 @@ class BackfillHaulingHistory extends Command
     {
         $date = $hauledAt->toDateString();
         $eligible = $this->permitteePoolsByDate[$date] ??= DB::table('quarries')
-                ->join('quarry_permits', 'quarry_permits.quarry_id', '=', 'quarries.id')
                 ->join('users', function ($join): void {
                     $join->on('users.quarry_id', '=', 'quarries.id')
                         ->where('users.role', '=', 'quarry_operator')
                         ->where('users.is_active', '=', true);
                 })
-                ->whereIn('quarries.status', ['active', 'pending'])
-                ->whereDate('quarry_permits.issued_at', '<=', $date)
-                ->whereDate('quarry_permits.expires_at', '>=', $date)
+                ->where('quarries.status', '=', 'active')
                 ->orderBy('quarries.id')
-                ->orderBy('quarry_permits.id')
                 ->orderBy('users.id')
                 ->get([
                     'quarries.id as quarry_id',
                     'quarries.address',
-                    'quarry_permits.id as permit_id',
                     'users.id as operator_id',
                 ]);
 
@@ -326,7 +323,12 @@ class BackfillHaulingHistory extends Command
 
         return [
             'quarry_id' => (int) $selected->quarry_id,
-            'permit_id' => (int) $selected->permit_id,
+            'permit_id' => $this->permitIdsByQuarryAndDate[$date.':'.$selected->quarry_id] ??= DB::table('quarry_permits')
+                ->where('quarry_id', $selected->quarry_id)
+                ->whereDate('issued_at', '<=', $date)
+                ->whereDate('expires_at', '>=', $date)
+                ->orderByDesc('issued_at')
+                ->value('id'),
             'operator_id' => (int) $selected->operator_id,
             'address' => $selected->address,
         ];
