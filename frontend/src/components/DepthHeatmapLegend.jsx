@@ -1,17 +1,17 @@
-import { DEPTH_SUITABILITY } from '../utils/depthSuitability';
-
 const legendItems = [
-  DEPTH_SUITABILITY.good,
-  DEPTH_SUITABILITY.fair,
-  DEPTH_SUITABILITY.unsuitable,
+  { key: 'low', label: 'Low', color: '#22C55E', range: '0–49%' },
+  { key: 'moderate', label: 'Moderate', color: '#EAB308', range: '50–74%' },
+  { key: 'high', label: 'High', color: '#F97316', range: '75–99%' },
+  { key: 'exceeded', label: 'Exceeded', color: '#DC2626', range: '100%+' },
+  { key: 'no-data', label: 'No allowance', color: '#94A3B8', range: 'Not available' },
 ];
 
 export default function DepthHeatmapLegend() {
   return (
-    <section className="depth-heatmap-legend" aria-label="Topographic elevation suitability heatmap legend">
+    <section className="depth-heatmap-legend" aria-label="Annual allowable consumption heatmap legend">
       <div className="depth-heatmap-legend__heading">
-        <strong>Depth suitability</strong>
-        <span>Relative DEM elevation within quarry</span>
+        <strong>Annual allowance consumed</strong>
+        <span>Verified volume ÷ annual allowable volume</span>
       </div>
       <div className="depth-heatmap-legend__items">
         {legendItems.map((item) => (

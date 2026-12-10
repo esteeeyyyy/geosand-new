@@ -5,6 +5,7 @@ import { approveOperatorApplication, getOperatorApplications } from '../../api/o
 import { getCheckpoints } from '../../api/checkpoints';
 import { createMapBoundaryOverlay } from '../../utils/mapBoundaryOverlay';
 import { applyTopographicElevationHeatmap, createQuarryDepthZoneFeatures, prepareDepthHeatmapGeoJson } from '../../utils/depthSuitability';
+import { annualConsumptionColorExpression, getAnnualConsumptionColor, getAnnualConsumptionRatio } from '../../utils/annualConsumption';
 import { Mountain, MapPin, Search, X, ChevronLeft, ChevronRight, Building2, Plus, Trash2, FileText, ArrowRight, Save } from 'lucide-react';
 import { MapLayerControl } from '../../components/MapLayerToggle';
 import DepthHeatmapLegend from '../../components/DepthHeatmapLegend';
@@ -348,7 +349,7 @@ export default function Landing() {
             source: 'quarry-locations',
             filter: ['==', ['get', 'type_name'], 'Polygon'],
             paint: {
-              'fill-color': ['coalesce', ['get', 'depth_color'], '#22C55E'],
+              'fill-color': annualConsumptionColorExpression(),
               'fill-opacity': 0.25,
             },
           },
@@ -400,12 +401,7 @@ export default function Landing() {
             source: 'quarry-locations',
             filter: ['==', ['get', 'type_name'], 'Point'],
             paint: {
-              'circle-color': [
-                'match', ['get', 'status'],
-                'active', '#0F766E',
-                'suspended', '#D97706',
-                '#9CA3AF'
-              ],
+              'circle-color': annualConsumptionColorExpression(),
               'circle-radius': 9,
               'circle-stroke-width': 2.5,
               'circle-stroke-color': '#FFFFFF',
@@ -457,24 +453,23 @@ export default function Landing() {
             },
           },
           {
-            id: 'quarries-elevation-heatmap',
+            id: 'quarries-consumption-heatmap',
             type: 'heatmap',
             source: 'quarry-locations',
-            filter: ['==', ['get', 'type_name'], 'ElevationSample'],
+            filter: ['==', ['get', 'type_name'], 'Point'],
             paint: {
-              'heatmap-weight': ['coalesce', ['get', 'heatmap_weight'], 0],
+              'heatmap-weight': ['min', ['coalesce', ['get', 'consumption_ratio'], 0], 1],
               'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 9, 0.85, 13, 1, 17, 1.2],
-              'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 9, 12, 13, 20, 17, 34],
-              'heatmap-opacity': 0.88,
+              'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 9, 18, 13, 30, 17, 44],
+              'heatmap-opacity': 0.78,
               'heatmap-color': [
                 'interpolate', ['linear'], ['heatmap-density'],
                 0, 'rgba(34, 197, 94, 0)',
-                0.02, 'rgba(34, 197, 94, 0.42)',
-                0.06, 'rgba(34, 197, 94, 0.72)',
-                0.1, 'rgba(250, 204, 21, 0.8)',
-                0.16, 'rgba(249, 115, 22, 0.88)',
-                0.24, 'rgba(239, 68, 68, 0.94)',
-                1, 'rgba(185, 28, 28, 1)',
+                0.08, 'rgba(34, 197, 94, 0.45)',
+                0.3, 'rgba(234, 179, 8, 0.68)',
+                0.55, 'rgba(249, 115, 22, 0.82)',
+                0.8, 'rgba(220, 38, 38, 0.92)',
+                1, 'rgba(153, 27, 27, 1)',
               ],
             },
           },
@@ -852,6 +847,7 @@ export default function Landing() {
     const features = [];
 
     quarryList.forEach((q) => {
+      const consumptionRatio = getAnnualConsumptionRatio(q);
       features.push(...createQuarryDepthZoneFeatures(q));
       let rawPoly = q.polygon_coordinates;
       if (typeof rawPoly === 'string') {
@@ -879,7 +875,7 @@ export default function Landing() {
       }
 
       if (Number.isFinite(lng) && Number.isFinite(lat) && lng !== 0 && lat !== 0) {
-        const color = statusColors[q.status] || '#0F766E';
+        const color = getAnnualConsumptionColor(consumptionRatio);
 
         // 1. Add GeoJSON Point feature
         features.push({
@@ -890,6 +886,7 @@ export default function Landing() {
             name: q.name,
             status: q.status,
             address: q.address,
+            consumption_ratio: consumptionRatio,
             type_name: 'Point',
           },
         });
@@ -962,7 +959,7 @@ export default function Landing() {
             name: q.name,
             status: q.status,
             type_name: 'Polygon',
-            depth_color: '#0F766E',
+            consumption_ratio: consumptionRatio,
           },
         });
 

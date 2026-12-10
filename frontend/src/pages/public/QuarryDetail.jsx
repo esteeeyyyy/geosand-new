@@ -6,6 +6,7 @@ import { getQuarry, getQuarryGisFile } from '../../api/quarries';
 import { getCheckpoints } from '../../api/checkpoints';
 import { createMapBoundaryOverlay } from '../../utils/mapBoundaryOverlay';
 import { applyTopographicElevationHeatmap, createQuarryDepthZoneFeatures, prepareDepthHeatmapGeoJson } from '../../utils/depthSuitability';
+import { annualConsumptionColorExpression, getAnnualConsumptionColor, getAnnualConsumptionRatio } from '../../utils/annualConsumption';
 import DepthHeatmapLegend from '../../components/DepthHeatmapLegend';
 import { ArrowLeft, MapPin, FileText, Ruler, ShieldCheck, ChevronLeft, ChevronRight, Calendar, AlertTriangle, XCircle } from 'lucide-react';
 
@@ -190,7 +191,7 @@ export default function QuarryDetail() {
             source: 'quarry-data',
             filter: ['==', ['get', 'type_name'], 'Polygon'],
             paint: {
-              'fill-color': ['coalesce', ['get', 'color'], '#0F766E'],
+              'fill-color': annualConsumptionColorExpression(),
               'fill-opacity': 0.2,
             },
           },
@@ -215,7 +216,7 @@ export default function QuarryDetail() {
             source: 'quarry-data',
             filter: ['==', ['get', 'type_name'], 'Polygon'],
             paint: {
-              'line-color': ['coalesce', ['get', 'color'], '#0F766E'],
+              'line-color': annualConsumptionColorExpression(),
               'line-width': 3.5,
             },
           },
@@ -249,7 +250,7 @@ export default function QuarryDetail() {
             type: 'circle',
             source: 'quarry-data',
             filter: ['==', ['get', 'type_name'], 'Point'],
-            paint: { 'circle-color': '#0F766E', 'circle-radius': 9, 'circle-stroke-width': 3, 'circle-stroke-color': '#FFFFFF' },
+            paint: { 'circle-color': annualConsumptionColorExpression(), 'circle-radius': 9, 'circle-stroke-width': 3, 'circle-stroke-color': '#FFFFFF' },
           },
           // ── Detailed GIS Layers ──
           {
@@ -263,24 +264,23 @@ export default function QuarryDetail() {
             },
           },
           {
-            id: 'quarry-elevation-heatmap',
+            id: 'quarry-consumption-heatmap',
             type: 'heatmap',
             source: 'quarry-data',
-            filter: ['==', ['get', 'type_name'], 'ElevationSample'],
+            filter: ['==', ['get', 'type_name'], 'Point'],
             paint: {
-              'heatmap-weight': ['coalesce', ['get', 'heatmap_weight'], 0],
+              'heatmap-weight': ['min', ['coalesce', ['get', 'consumption_ratio'], 0], 1],
               'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.85, 14, 1, 17, 1.2],
-              'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 14, 14, 22, 17, 36],
-              'heatmap-opacity': 0.9,
+              'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 22, 14, 34, 17, 46],
+              'heatmap-opacity': 0.82,
               'heatmap-color': [
                 'interpolate', ['linear'], ['heatmap-density'],
                 0, 'rgba(34, 197, 94, 0)',
-                0.02, 'rgba(34, 197, 94, 0.42)',
-                0.06, 'rgba(34, 197, 94, 0.72)',
-                0.1, 'rgba(250, 204, 21, 0.8)',
-                0.16, 'rgba(249, 115, 22, 0.88)',
-                0.24, 'rgba(239, 68, 68, 0.94)',
-                1, 'rgba(185, 28, 28, 1)',
+                0.08, 'rgba(34, 197, 94, 0.45)',
+                0.3, 'rgba(234, 179, 8, 0.68)',
+                0.55, 'rgba(249, 115, 22, 0.82)',
+                0.8, 'rgba(220, 38, 38, 0.92)',
+                1, 'rgba(153, 27, 27, 1)',
               ],
             },
           },
@@ -393,13 +393,23 @@ export default function QuarryDetail() {
       const features = [];
       const aiAnalysis = quarry.ai_terrain_analysis;
       const aiColor = '#0F766E';
+      const consumptionRatio = getAnnualConsumptionRatio(quarry);
       features.push(...createQuarryDepthZoneFeatures(quarry));
 
       if (quarry.longitude && quarry.latitude) {
         const lng = parseFloat(quarry.longitude);
         const lat = parseFloat(quarry.latitude);
         if (!isNaN(lng) && !isNaN(lat) && lng !== 0 && lat !== 0) {
-          const color = statusColors[quarry.status] || '#0F766E';
+          const color = getAnnualConsumptionColor(consumptionRatio);
+          features.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [lng, lat] },
+            properties: {
+              name: quarry.name,
+              type_name: 'Point',
+              consumption_ratio: consumptionRatio,
+            },
+          });
 
           const el = document.createElement('div');
           el.className = 'quarry-marker-wrapper';
@@ -458,6 +468,7 @@ export default function QuarryDetail() {
             name: quarry.name,
             type_name: 'Polygon',
             color: aiColor,
+            consumption_ratio: consumptionRatio,
             grade: aiAnalysis?.grade || 'GREEN',
           },
         });
